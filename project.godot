@@ -1,0 +1,19 @@
+config_version=5
+
+[application]
+config/name="Гамбит"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://art/icon.svg"
+
+[display]
+window/size/viewport_width=1220
+window/size/viewport_height=840
+window/size/window_width_override=1098
+window/size/window_height_override=756
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.065, 0.087, 0.11, 1)
