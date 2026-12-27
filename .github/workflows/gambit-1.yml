@@ -1,0 +1,56 @@
+name: Gambit 1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/gambit-1.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'blackswan0-0/Gambit' && github.event.before == 'e38603706362dbd953cbebafce00a3e04243e41c'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      REV: e38603706362dbd953cbebafce00a3e04243e41c
+      VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.REV }}
+          persist-credentials: false
+      - name: Install Godot and official templates
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$VERSION"
+          editor="Godot_v${VERSION}_linux.x86_64"
+          pack="Godot_v${VERSION}_export_templates.tpz"
+          for asset in "$editor.zip" "$pack" SHA512-SUMS.txt; do
+            curl --retry 3 -fsSL "$base/$asset" -o "$asset"
+          done
+          sha512sum --check --ignore-missing SHA512-SUMS.txt
+          unzip -q "$editor.zip"
+          install -m755 "$editor" "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$dest"
+          unzip -jq "$pack" 'templates/windows_release_x86_64*.exe' 'templates/linux_release.x86_64' -d "$dest"
+      - name: Test and export
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          godot --headless -s tests/rules.gd
+          godot --headless --resolution 1220x840 -s tests/game.gd
+          godot --headless --export-release Windows "$RUNNER_TEMP/Gambit.exe"
+          godot --headless --export-release Linux "$RUNNER_TEMP/Gambit.x86_64"
+          chmod +x "$RUNNER_TEMP/Gambit.x86_64"
+          "$RUNNER_TEMP/Gambit.x86_64" --headless --quit-after 5
+          zip -jq "$RUNNER_TEMP/Gambit-Windows.zip" "$RUNNER_TEMP/Gambit.exe" docs/Gambit-guide.pdf art/*.txt
+          zip -jq "$RUNNER_TEMP/Gambit-Linux.zip" "$RUNNER_TEMP/Gambit.x86_64" docs/Gambit-guide.pdf art/*.txt
+      - name: Publish downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 --target "$REV" --title "Гамбит 1.0.0" \
+            --notes "Распакуйте архив для вашей системы и запустите Gambit.exe или Gambit.x86_64. Сборки для x86-64, Godot 4.7.2." \
+            "$RUNNER_TEMP/Gambit-Windows.zip" "$RUNNER_TEMP/Gambit-Linux.zip" docs/Gambit-guide.pdf
